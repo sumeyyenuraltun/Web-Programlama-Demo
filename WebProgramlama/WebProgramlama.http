@@ -1,0 +1,6 @@
+@WebProgramlama_HostAddress = http://localhost:5049
+
+GET {{WebProgramlama_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###
