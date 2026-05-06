@@ -1,7 +1,11 @@
-import React, { useState, useEffect } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import axios from "axios";
 
-const API_URL = "https://localhost:7132/api/User";
+const API_BASE = "https://localhost:7132/api";
+
+const api = axios.create({
+  baseURL: API_BASE,
+});
 
 const S = {
   mono: "'Courier New', 'Consolas', monospace",
@@ -9,12 +13,97 @@ const S = {
   blue: "#3b82f6",
   amber: "#f59e0b",
   green: "#10b981",
+  red: "#ef4444",
+  purple: "#a855f7",
+  cyan: "#06b6d4",
   dark: "#020817",
   card: "#0b1628",
-  border: "rgba(255,255,255,0.07)",
+  soft: "rgba(255,255,255,0.035)",
+  border: "rgba(255,255,255,0.08)",
 };
 
-// ─── INTRO ────────────────────────────────────────────────────────────────────
+const safeText = (err, fallback) => {
+  const data = err?.response?.data;
+  if (typeof data === "string") return data;
+  if (data?.message) return data.message;
+  return fallback;
+};
+
+const money = (value) => {
+  const n = Number(value ?? 0);
+  return new Intl.NumberFormat("tr-TR", {
+    style: "currency",
+    currency: "TRY",
+    maximumFractionDigits: 2,
+  }).format(n);
+};
+
+const box = (color) => ({
+  background: S.card,
+  border: `1px solid ${S.border}`,
+  borderTop: `3px solid ${color}`,
+  borderRadius: 16,
+  padding: 20,
+  boxShadow: `0 20px 80px rgba(0,0,0,0.18)`,
+});
+
+const inputStyle = {
+  width: "100%",
+  boxSizing: "border-box",
+  background: "#020d1a",
+  border: "1px solid rgba(255,255,255,0.11)",
+  borderRadius: 10,
+  color: "#e2e8f0",
+  padding: "11px 12px",
+  outline: "none",
+  fontSize: 13,
+};
+
+const buttonStyle = (color, disabled = false) => ({
+  width: "100%",
+  padding: "12px 14px",
+  border: "none",
+  borderRadius: 10,
+  color: disabled ? "#64748b" : "#fff",
+  background: disabled ? "rgba(255,255,255,0.06)" : `linear-gradient(135deg, ${color}, ${color}bb)`,
+  cursor: disabled ? "not-allowed" : "pointer",
+  fontWeight: 800,
+  fontSize: 13,
+});
+
+const Label = ({ children }) => (
+  <label style={{ display: "block", color: "#64748b", fontSize: 11, marginBottom: 6, letterSpacing: 0.6 }}>
+    {children}
+  </label>
+);
+
+const Field = ({ label, ...props }) => (
+  <div style={{ marginBottom: 12 }}>
+    <Label>{label}</Label>
+    <input {...props} style={inputStyle} />
+  </div>
+);
+
+const SelectField = ({ label, children, ...props }) => (
+  <div style={{ marginBottom: 12 }}>
+    <Label>{label}</Label>
+    <select {...props} style={inputStyle}>{children}</select>
+  </div>
+);
+
+const SectionTitle = ({ color, icon, title, sub }) => (
+  <div style={{ marginBottom: 16 }}>
+    <div style={{ color, fontSize: 11, letterSpacing: 2, fontWeight: 900, textTransform: "uppercase" }}>
+      {icon} {title}
+    </div>
+    {sub && <div style={{ color: "#64748b", fontSize: 12, marginTop: 6, lineHeight: 1.6 }}>{sub}</div>}
+  </div>
+);
+
+const CodeLine = ({ children, color = "#94a3b8" }) => (
+  <div style={{ color, fontFamily: S.mono, fontSize: 12.2, lineHeight: 1.9 }}>{children}</div>
+);
+
 const IntroScreen = ({ onStart }) => {
   const [fade, setFade] = useState(false);
   useEffect(() => {
@@ -578,787 +667,299 @@ const IntroScreen = ({ onStart }) => {
   );
 };
 
-// ─── DEMO ─────────────────────────────────────────────────────────────────────
+const MiniTable = ({ columns, rows, emptyText, renderRow }) => (
+  <div style={{ background: "#020d1a", border: "1px solid rgba(255,255,255,0.06)", borderRadius: 12, overflow: "auto" }}>
+    <table style={{ width: "100%", borderCollapse: "collapse", fontFamily: S.mono, fontSize: 12 }}>
+      <thead>
+        <tr style={{ borderBottom: "1px solid rgba(255,255,255,0.06)" }}>
+          {columns.map((c) => (
+            <th key={c} style={{ padding: "10px 12px", textAlign: "left", color: "#93c5fd", fontWeight: 800, whiteSpace: "nowrap" }}>{c}</th>
+          ))}
+        </tr>
+      </thead>
+      <tbody>
+        {rows.length === 0 ? (
+          <tr><td colSpan={columns.length} style={{ padding: 14, color: "#334155" }}>{emptyText}</td></tr>
+        ) : rows.map(renderRow)}
+      </tbody>
+    </table>
+  </div>
+);
+
+const MappingShowcase = () => (
+  <div style={{ ...box(S.amber), marginBottom: 18 }}>
+    <SectionTitle color={S.amber} icon="🔄" title="Data Mapper / AutoMapper Akışı" sub="Domain modeller API'de kullanılır; Entity modeller veritabanı tarafını temsil eder. Mapper ikisi arasında çeviri yapar." />
+    <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 14 }}>
+      <div style={{ background: "#020d1a", borderRadius: 12, padding: 14, border: "1px solid rgba(59,130,246,0.2)" }}>
+        <CodeLine color={S.blue}>User.cs</CodeLine>
+        <CodeLine>FullName</CodeLine>
+        <CodeLine>Email</CodeLine>
+        <CodeLine>Age</CodeLine>
+      </div>
+      <div style={{ background: "#020d1a", borderRadius: 12, padding: 14, border: "1px solid rgba(245,158,11,0.2)" }}>
+        <CodeLine color={S.amber}>UserProfile.cs</CodeLine>
+        <CodeLine>FullName → Name</CodeLine>
+        <CodeLine>ProductName → Name</CodeLine>
+        <CodeLine>Entity ↔ Model</CodeLine>
+      </div>
+      <div style={{ background: "#020d1a", borderRadius: 12, padding: 14, border: "1px solid rgba(16,185,129,0.2)" }}>
+        <CodeLine color={S.green}>OrderEntity.cs</CodeLine>
+        <CodeLine>UserId → User</CodeLine>
+        <CodeLine>ProductId → Product</CodeLine>
+        <CodeLine>TotalPrice backend'de</CodeLine>
+      </div>
+    </div>
+  </div>
+);
+
+const RelationshipDiagram = () => (
+  <div style={{ ...box(S.cyan), marginBottom: 18 }}>
+    <SectionTitle color={S.cyan} icon="🧬" title="3 Tablo İlişkisi" sub="Order tablosu iki ayrı foreign key ile User ve Product tablolarına bağlanır." />
+    <div style={{ display: "grid", gridTemplateColumns: "1fr 70px 1fr 70px 1fr", alignItems: "center", gap: 10 }}>
+      <div style={{ background: "rgba(59,130,246,0.08)", border: "1px solid rgba(59,130,246,0.24)", borderRadius: 14, padding: 16 }}>
+        <CodeLine color={S.blue}>Users</CodeLine>
+        <CodeLine>Id PK</CodeLine>
+        <CodeLine>Name</CodeLine>
+        <CodeLine>Email</CodeLine>
+      </div>
+      <div style={{ textAlign: "center", color: "#64748b", fontFamily: S.mono, fontSize: 12 }}>1 → N</div>
+      <div style={{ background: "rgba(245,158,11,0.08)", border: "1px solid rgba(245,158,11,0.24)", borderRadius: 14, padding: 16 }}>
+        <CodeLine color={S.amber}>Orders</CodeLine>
+        <CodeLine>Id PK</CodeLine>
+        <CodeLine>UserId FK</CodeLine>
+        <CodeLine>ProductId FK</CodeLine>
+        <CodeLine>Quantity</CodeLine>
+      </div>
+      <div style={{ textAlign: "center", color: "#64748b", fontFamily: S.mono, fontSize: 12 }}>N ← 1</div>
+      <div style={{ background: "rgba(16,185,129,0.08)", border: "1px solid rgba(16,185,129,0.24)", borderRadius: 14, padding: 16 }}>
+        <CodeLine color={S.green}>Products</CodeLine>
+        <CodeLine>Id PK</CodeLine>
+        <CodeLine>Name</CodeLine>
+        <CodeLine>Price</CodeLine>
+        <CodeLine>Stock</CodeLine>
+      </div>
+    </div>
+  </div>
+);
+
 const DemoScreen = ({ onBack }) => {
-  const [fullName, setFullName] = useState("Sümeyye Nur Altun");
-  const [age, setAge] = useState(21);
-  const [isMapping, setIsMapping] = useState(false);
-  const [phase, setPhase] = useState(null);
-  const [log, setLog] = useState([]);
-  const [dbRows, setDbRows] = useState([]);
-  const [newRowId, setNewRowId] = useState(null);
-  const [apiError, setApiError] = useState(null);
+  const [users, setUsers] = useState([]);
+  const [products, setProducts] = useState([]);
+  const [orders, setOrders] = useState([]);
+  const [loading, setLoading] = useState(false);
+  const [message, setMessage] = useState(null);
 
-  const fetchUsers = async () => {
+  const [userForm, setUserForm] = useState({ fullName: "Ali Yılmaz", age: 21, email: "ali@example.com" });
+  const [productForm, setProductForm] = useState({ productName: "Laptop", category: "Elektronik", price: 30000, stock: 5 });
+  const [orderForm, setOrderForm] = useState({ userId: "", productId: "", quantity: 1 });
+
+  const selectedProduct = useMemo(
+    () => products.find((p) => String(p.id) === String(orderForm.productId)),
+    [products, orderForm.productId]
+  );
+
+  const estimatedTotal = selectedProduct ? Number(selectedProduct.price) * Number(orderForm.quantity || 0) : 0;
+
+  const showMessage = (type, text) => setMessage({ type, text });
+
+  const loadData = async () => {
     try {
-      const res = await axios.get(API_URL);
-      setDbRows(res.data);
-    } catch {
-      setApiError("API bağlantısı kurulamadı — backend çalışıyor mu?");
+      setLoading(true);
+      setMessage(null);
+      const [u, p, o] = await Promise.all([
+        api.get("/User"),
+        api.get("/Product"),
+        api.get("/Order"),
+      ]);
+      setUsers(u.data ?? []);
+      setProducts(p.data ?? []);
+      setOrders(o.data ?? []);
+    } catch (err) {
+      showMessage("error", safeText(err, "API bağlantısı kurulamadı. Backend portu veya HTTPS sertifikası kontrol edilmeli."));
+    } finally {
+      setLoading(false);
     }
   };
 
-  useEffect(() => {
-    fetchUsers();
-  }, []);
+  useEffect(() => { loadData(); }, []);
 
-  const delay = (ms) => new Promise((r) => setTimeout(r, ms));
-  const addLog = (msg) =>
-    setLog((p) => [
-      ...p,
-      { msg, time: new Date().toLocaleTimeString("tr-TR") },
-    ]);
-
-  const runFlow = async () => {
-    if (isMapping) return;
-    setIsMapping(true);
-    setLog([]);
-    setApiError(null);
-    setNewRowId(null);
-
-    setPhase("extract");
-    addLog("📤 User nesnesi oluşturuldu (User.cs)");
-    await delay(500);
-    addLog(`   FullName = "${fullName}"`);
-    await delay(400);
-    addLog(`   Age = ${age}`);
-    await delay(600);
-
-    setPhase("transform");
-    addLog("⚙️  _mapper.Map<UserEntity>(user) çağrıldı");
-    await delay(600);
-    addLog("   UserProfile.cs devreye girdi");
-    await delay(500);
-    addLog(`   FullName → Name: "${fullName}"`);
-    await delay(400);
-    addLog(`   Age → Age: ${age}`);
-    await delay(500);
-    addLog("   UserEntity nesnesi hazır ✓");
-    await delay(400);
-
-    setPhase("save");
-    addLog("💾 _context.Users.Add(entity)");
-    await delay(400);
-    addLog("   _context.SaveChanges() çağrıldı...");
-
+  const addUser = async (e) => {
+    e.preventDefault();
     try {
-      await axios.post(API_URL, { fullName, age: parseInt(age) });
-      addLog("✅ Veritabanına başarıyla kaydedildi!");
-      const res = await axios.get(API_URL);
-      setDbRows(res.data);
-      if (res.data.length > 0) setNewRowId(res.data[res.data.length - 1].id);
-      setPhase("done");
-    } catch {
-      addLog("❌ API hatası — backend çalışıyor mu?");
-      setApiError("POST isteği başarısız.");
-      setPhase(null);
+      await api.post("/User", {
+        fullName: userForm.fullName,
+        age: Number(userForm.age),
+        email: userForm.email,
+      });
+      showMessage("success", "Kullanıcı eklendi. User modeli UserEntity'ye map edildi.");
+      setUserForm({ fullName: "", age: "", email: "" });
+      await loadData();
+    } catch (err) {
+      showMessage("error", safeText(err, "Kullanıcı eklenemedi."));
     }
-
-    await delay(2000);
-    setPhase(null);
-    setIsMapping(false);
   };
 
-  const panel = (borderColor, glowing) => ({
-    background: S.card,
-    border: `1px solid ${S.border}`,
-    borderTop: `3px solid ${borderColor}`,
-    borderRadius: 16,
-    padding: "22px",
-    display: "flex",
-    flexDirection: "column",
-    gap: 14,
-    boxShadow: glowing ? `0 0 36px ${borderColor}22` : "none",
-    transition: "box-shadow 0.5s",
-  });
+  const addProduct = async (e) => {
+    e.preventDefault();
+    try {
+      await api.post("/Product", {
+        productName: productForm.productName,
+        category: productForm.category,
+        price: Number(productForm.price),
+        stock: Number(productForm.stock),
+      });
+      showMessage("success", "Ürün eklendi. ProductName alanı ProductEntity.Name alanına map edildi.");
+      setProductForm({ productName: "", category: "", price: "", stock: "" });
+      await loadData();
+    } catch (err) {
+      showMessage("error", safeText(err, "Ürün eklenemedi."));
+    }
+  };
 
-  const codeBox = (active, color) => ({
-    background: "#020d1a",
-    border: `1px solid ${active ? color + "55" : "rgba(255,255,255,0.05)"}`,
-    borderRadius: 10,
-    padding: "14px 16px",
-    fontFamily: S.mono,
-    fontSize: 12.5,
-    lineHeight: 1.9,
-    boxShadow: active ? `0 0 18px ${color}18` : "none",
-    transition: "all 0.5s",
-  });
-
-  const ph = (p) => phase === p;
+  const addOrder = async (e) => {
+    e.preventDefault();
+    try {
+      await api.post("/Order", {
+        userId: Number(orderForm.userId),
+        productId: Number(orderForm.productId),
+        quantity: Number(orderForm.quantity),
+      });
+      showMessage("success", "Sipariş oluşturuldu. Order kaydı User ve Product tablolarına bağlandı; stok backend'de güncellendiyse ürün listesinde azalır.");
+      setOrderForm({ userId: "", productId: "", quantity: 1 });
+      await loadData();
+    } catch (err) {
+      showMessage("error", safeText(err, "Sipariş oluşturulamadı."));
+    }
+  };
 
   return (
-    <div
-      style={{
-        minHeight: "100vh",
-        background: S.dark,
-        color: "#e2e8f0",
-        fontFamily: S.sans,
-        padding: "24px",
-        boxSizing: "border-box",
-      }}
-    >
-      {/* header */}
-      <div
-        style={{
-          display: "flex",
-          alignItems: "center",
-          gap: 14,
-          marginBottom: 22,
-        }}
-      >
-        <button
-          onClick={onBack}
-          style={{
-            background: "rgba(255,255,255,0.04)",
-            border: "1px solid rgba(255,255,255,0.1)",
-            borderRadius: 8,
-            padding: "8px 18px",
-            color: "#64748b",
-            cursor: "pointer",
-            fontSize: 13,
-          }}
-        >
-          ← Geri
-        </button>
+    <div style={{ minHeight: "100vh", background: S.dark, color: "#e2e8f0", fontFamily: S.sans, padding: 24, boxSizing: "border-box" }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 14, marginBottom: 18 }}>
+        <button onClick={onBack} style={{ background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.1)", borderRadius: 8, padding: "8px 18px", color: "#94a3b8", cursor: "pointer", fontSize: 13 }}>← Geri</button>
         <div>
-          <h2
-            style={{
-              margin: 0,
-              fontWeight: 900,
-              fontSize: "1.25rem",
-              color: "#f1f5f9",
-            }}
-          >
-            Data Mapper
-          </h2>
+          <h2 style={{ margin: 0, fontWeight: 900, fontSize: "1.35rem", color: "#f8fafc" }}>Canlı Data Mapper Demo</h2>
+          <div style={{ color: "#64748b", fontSize: 12, marginTop: 4 }}>User + Product + Order endpointleri kullanılır.</div>
         </div>
-        {apiError && (
-          <div
-            style={{
-              marginLeft: "auto",
-              background: "rgba(239,68,68,0.1)",
-              border: "1px solid rgba(239,68,68,0.3)",
-              borderRadius: 8,
-              padding: "8px 16px",
-              color: "#fca5a5",
-              fontSize: 12,
-            }}
-          >
-            {apiError}
-          </div>
-        )}
+        <button onClick={loadData} disabled={loading} style={{ marginLeft: "auto", width: 130, ...buttonStyle(S.cyan, loading) }}>{loading ? "Yükleniyor..." : "↻ Yenile"}</button>
       </div>
 
-      {/* flow bar */}
-      <div
-        style={{
-          display: "flex",
-          alignItems: "center",
-          background: "rgba(255,255,255,0.02)",
-          border: "1px solid rgba(255,255,255,0.06)",
-          borderRadius: 10,
-          padding: "10px 20px",
-          marginBottom: 22,
-          gap: 0,
-        }}
-      >
-        {[
-          {
-            label: "User.cs",
-            sub: "Domain Model",
-            color: S.blue,
-            p: "extract",
-          },
-          { arrow: true },
-          {
-            label: "AutoMapper (UserProfile.cs)",
-            sub: "FullName → Name",
-            color: S.amber,
-            p: "transform",
-          },
-          { arrow: true },
-          {
-            label: "UserEntity → DB",
-            sub: "EF Core",
-            color: S.green,
-            p: "save",
-          },
-        ].map((x, i) =>
-          x.arrow ? (
-            <div
-              key={i}
-              style={{
-                flex: 1,
-                height: 2,
-                background: phase
-                  ? `linear-gradient(90deg,${S.blue}44,${S.green}44)`
-                  : "rgba(255,255,255,0.04)",
-                transition: "background 0.8s",
-              }}
-            />
-          ) : (
-            <div
-              key={i}
-              style={{
-                display: "flex",
-                alignItems: "center",
-                gap: 8,
-                padding: "0 12px",
-                opacity: phase === x.p || phase === "done" ? 1 : 0.3,
-                transition: "opacity 0.4s",
-              }}
-            >
-              <div
-                style={{
-                  width: 8,
-                  height: 8,
-                  borderRadius: "50%",
-                  background: x.color,
-                }}
-              />
-              <div>
-                <div
-                  style={{
-                    color: phase === x.p ? x.color : "#64748b",
-                    fontSize: 12,
-                    fontWeight: 700,
-                    transition: "color 0.3s",
-                  }}
-                >
-                  {x.label}
-                </div>
-                <div style={{ color: "#1e3a5f", fontSize: 10 }}>{x.sub}</div>
-              </div>
-            </div>
-          ),
-        )}
+      {message && (
+        <div style={{ marginBottom: 18, padding: "12px 16px", borderRadius: 12, border: `1px solid ${message.type === "error" ? "rgba(239,68,68,0.35)" : "rgba(16,185,129,0.35)"}`, background: message.type === "error" ? "rgba(239,68,68,0.09)" : "rgba(16,185,129,0.08)", color: message.type === "error" ? "#fca5a5" : "#86efac", fontSize: 13 }}>
+          {message.text}
+        </div>
+      )}
+
+      <MappingShowcase />
+      <RelationshipDiagram />
+
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 18, marginBottom: 18 }}>
+        <form onSubmit={addUser} style={box(S.blue)}>
+          <SectionTitle color={S.blue} icon="👤" title="Kullanıcı Ekle" sub="POST /api/User → UserService → AutoMapper → Users tablosu" />
+          <Field label="FullName" value={userForm.fullName} onChange={(e) => setUserForm({ ...userForm, fullName: e.target.value })} required />
+          <Field label="Age" type="number" value={userForm.age} onChange={(e) => setUserForm({ ...userForm, age: e.target.value })} required />
+          <Field label="Email" type="email" value={userForm.email} onChange={(e) => setUserForm({ ...userForm, email: e.target.value })} required />
+          <button type="submit" style={buttonStyle(S.blue)}>Kullanıcıyı Kaydet</button>
+        </form>
+
+        <form onSubmit={addProduct} style={box(S.green)}>
+          <SectionTitle color={S.green} icon="📦" title="Ürün Ekle" sub="POST /api/Product → ProductName, Entity tarafında Name alanına dönüşür" />
+          <Field label="ProductName" value={productForm.productName} onChange={(e) => setProductForm({ ...productForm, productName: e.target.value })} required />
+          <Field label="Category" value={productForm.category} onChange={(e) => setProductForm({ ...productForm, category: e.target.value })} />
+          <Field label="Price" type="number" min="0" value={productForm.price} onChange={(e) => setProductForm({ ...productForm, price: e.target.value })} required />
+          <Field label="Stock" type="number" min="0" value={productForm.stock} onChange={(e) => setProductForm({ ...productForm, stock: e.target.value })} required />
+          <button type="submit" style={buttonStyle(S.green)}>Ürünü Kaydet</button>
+        </form>
+
+        <form onSubmit={addOrder} style={box(S.amber)}>
+          <SectionTitle color={S.amber} icon="🧾" title="Sipariş Oluştur" sub="POST /api/Order → UserId + ProductId ile ilişki kurulur" />
+          <SelectField label="Kullanıcı" value={orderForm.userId} onChange={(e) => setOrderForm({ ...orderForm, userId: e.target.value })} required>
+            <option value="">Kullanıcı seç</option>
+            {users.map((u) => <option key={u.id} value={u.id}>#{u.id} — {u.fullName ?? u.name}</option>)}
+          </SelectField>
+          <SelectField label="Ürün" value={orderForm.productId} onChange={(e) => setOrderForm({ ...orderForm, productId: e.target.value })} required>
+            <option value="">Ürün seç</option>
+            {products.map((p) => <option key={p.id} value={p.id}>#{p.id} — {p.productName ?? p.name} / {money(p.price)} / stok: {p.stock}</option>)}
+          </SelectField>
+          <Field label="Quantity" type="number" min="1" value={orderForm.quantity} onChange={(e) => setOrderForm({ ...orderForm, quantity: e.target.value })} required />
+          <div style={{ background: "#020d1a", border: "1px solid rgba(245,158,11,0.18)", borderRadius: 10, padding: 12, marginBottom: 12, color: "#fbbf24", fontFamily: S.mono, fontSize: 12 }}>
+            Tahmini toplam: {money(estimatedTotal)}
+            <div style={{ color: "#64748b", marginTop: 5 }}>Not: Asıl toplam fiyatı backend hesaplamalı.</div>
+          </div>
+          <button type="submit" style={buttonStyle(S.amber)}>Siparişi Oluştur</button>
+        </form>
       </div>
 
-      {/* 3 panels */}
-      <div
-        style={{
-          display: "grid",
-          gridTemplateColumns: "1fr 1.1fr 1fr",
-          gap: 18,
-          marginBottom: 16,
-        }}
-      >
-        {/* LEFT: DOMAIN */}
-        <div style={panel(S.blue, ph("extract"))}>
-          <div
-            style={{
-              color: S.blue,
-              fontSize: 11,
-              letterSpacing: 2,
-              fontWeight: 800,
-              textTransform: "uppercase",
-            }}
-          >
-            📦 User.cs — Domain Model
-          </div>
-          <div style={codeBox(ph("extract"), S.blue)}>
-            <div>
-              <span style={{ color: "#818cf8" }}>public class</span>{" "}
-              <span style={{ color: "#fbbf24" }}>User</span>
-            </div>
-            <div>{"{"}</div>
-            <div style={{ paddingLeft: 16 }}>
-              <span style={{ color: "#94a3b8" }}>FullName: </span>
-              <input
-                disabled={isMapping}
-                value={fullName}
-                onChange={(e) => setFullName(e.target.value)}
-                style={{
-                  background: "rgba(59,130,246,0.1)",
-                  border: "1px solid rgba(59,130,246,0.3)",
-                  borderRadius: 5,
-                  padding: "3px 8px",
-                  color: "#e2e8f0",
-                  fontFamily: S.mono,
-                  fontSize: 12,
-                  width: 148,
-                  outline: "none",
-                }}
-              />
-            </div>
-            <div style={{ paddingLeft: 16 }}>
-              <span style={{ color: "#94a3b8" }}>Age: </span>
-              <input
-                disabled={isMapping}
-                value={age}
-                onChange={(e) => setAge(e.target.value)}
-                type="number"
-                style={{
-                  background: "rgba(59,130,246,0.1)",
-                  border: "1px solid rgba(59,130,246,0.3)",
-                  borderRadius: 5,
-                  padding: "3px 8px",
-                  color: "#e2e8f0",
-                  fontFamily: S.mono,
-                  fontSize: 12,
-                  width: 56,
-                  outline: "none",
-                }}
-              />
-            </div>
-            <div>{"}"}</div>
-          </div>
-
-          <div
-            style={{
-              background: "rgba(59,130,246,0.05)",
-              border: "1px solid rgba(59,130,246,0.15)",
-              borderRadius: 8,
-              padding: "10px 14px",
-              fontFamily: S.mono,
-              fontSize: 11,
-              color: "#475569",
-              lineHeight: 1.9,
-            }}
-          >
-            <div style={{ color: "#93c5fd", fontWeight: 700, marginBottom: 4 }}>
-              UserController.cs
-            </div>
-            <div>
-              [HttpPost] <span style={{ color: "#6ee7b7" }}>Add</span>(User
-              user)
-            </div>
-            <div style={{ paddingLeft: 10, color: "#334155" }}>
-              → _service.AddUser(user)
-            </div>
-            <div>
-              [HttpGet] <span style={{ color: "#6ee7b7" }}>GetAll</span>()
-            </div>
-            <div style={{ paddingLeft: 10, color: "#334155" }}>
-              → _service.GetAll()
-            </div>
-          </div>
-
-          <button
-            onClick={runFlow}
-            disabled={isMapping}
-            style={{
-              marginTop: "auto",
-              padding: "13px",
-              background: isMapping
-                ? "rgba(59,130,246,0.12)"
-                : "linear-gradient(135deg,#3b82f6,#2563eb)",
-              border: "none",
-              borderRadius: 10,
-              color: isMapping ? "#334155" : "#fff",
-              fontWeight: 800,
-              cursor: isMapping ? "not-allowed" : "pointer",
-              fontSize: 14,
-              transition: "all 0.3s",
-            }}
-          >
-            {isMapping ? "⏳ Akış sürüyor..." : "▶ Kaydet & Map Et"}
-          </button>
-        </div>
-
-        {/* MIDDLE: MAPPER */}
-        <div style={panel(S.amber, ph("transform"))}>
-          <div
-            style={{
-              color: S.amber,
-              fontSize: 11,
-              letterSpacing: 2,
-              fontWeight: 800,
-              textTransform: "uppercase",
-            }}
-          >
-            ⚙️ UserProfile.cs — AutoMapper
-          </div>
-
-          <div style={codeBox(ph("transform"), S.amber)}>
-            <div style={{ color: "#475569", fontSize: 11, marginBottom: 10 }}>
-              // UserProfile.cs
-            </div>
-
-            {/* CreateMap<User, UserEntity> */}
-            <div style={{ marginBottom: 12 }}>
-              <div style={{ color: "#6ee7b7", fontSize: 12, marginBottom: 6 }}>
-                CreateMap&lt;<span style={{ color: "#60a5fa" }}>User</span>,{" "}
-                <span style={{ color: "#fbbf24" }}>UserEntity</span>&gt;()
-              </div>
-              <div
-                style={{
-                  padding: "10px 14px",
-                  marginLeft: 8,
-                  background: ph("transform")
-                    ? "rgba(245,158,11,0.12)"
-                    : "rgba(255,255,255,0.02)",
-                  borderRadius: 8,
-                  transition: "background 0.5s",
-                  borderLeft: `2px solid ${ph("transform") ? S.amber : "#1e293b"}`,
-                }}
-              >
-                <div
-                  style={{ color: "#94a3b8", fontSize: 11.5, marginBottom: 6 }}
-                >
-                  .ForMember(dest =&gt; dest.
-                  <span style={{ color: "#6ee7b7" }}>Name</span>,
-                </div>
-                <div
-                  style={{ color: "#94a3b8", fontSize: 11.5, paddingLeft: 12 }}
-                >
-                  opt =&gt; opt.MapFrom(src =&gt; src.
-                  <span style={{ color: "#60a5fa" }}>FullName</span>))
-                </div>
-                {ph("transform") && (
-                  <div
-                    style={{
-                      marginTop: 8,
-                      color: "#fbbf24",
-                      fontSize: 11,
-                      animation: "fadeIn 0.3s ease",
-                    }}
-                  >
-                    ✓ "{fullName}" aktarıldı
-                  </div>
-                )}
-              </div>
-            </div>
-
-            {/* CreateMap<UserEntity, User> (ters yön) */}
-            <div>
-              <div style={{ color: "#6ee7b7", fontSize: 12, marginBottom: 6 }}>
-                CreateMap&lt;
-                <span style={{ color: "#fbbf24" }}>UserEntity</span>,{" "}
-                <span style={{ color: "#60a5fa" }}>User</span>&gt;()
-              </div>
-              <div
-                style={{
-                  padding: "10px 14px",
-                  marginLeft: 8,
-                  background: "rgba(255,255,255,0.02)",
-                  borderRadius: 8,
-                  borderLeft: "2px solid #1e293b",
-                }}
-              >
-                <div
-                  style={{ color: "#94a3b8", fontSize: 11.5, marginBottom: 6 }}
-                >
-                  .ForMember(dest =&gt; dest.
-                  <span style={{ color: "#60a5fa" }}>FullName</span>,
-                </div>
-                <div
-                  style={{ color: "#94a3b8", fontSize: 11.5, paddingLeft: 12 }}
-                >
-                  opt =&gt; opt.MapFrom(src =&gt; src.
-                  <span style={{ color: "#6ee7b7" }}>Name</span>))
-                </div>
-                <div style={{ color: "#334155", fontSize: 11, marginTop: 6 }}>
-                  // GET için ters dönüşüm
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* log */}
-          <div
-            style={{
-              background: "#020d1a",
-              border: "1px solid rgba(255,255,255,0.05)",
-              borderRadius: 10,
-              padding: "12px 14px",
-              flex: 1,
-              overflowY: "auto",
-              maxHeight: 180,
-              fontFamily: S.mono,
-              fontSize: 11.5,
-              lineHeight: 1.9,
-            }}
-          >
-            <div
-              style={{
-                color: "#1e293b",
-                marginBottom: 6,
-                fontSize: 10,
-                letterSpacing: 1,
-                textTransform: "uppercase",
-              }}
-            >
-              Mapper Log
-            </div>
-            {log.length === 0 && (
-              <div style={{ color: "#1e293b" }}>Henüz işlem başlamadı...</div>
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 18, marginBottom: 18 }}>
+        <div style={box(S.blue)}>
+          <SectionTitle color={S.blue} icon="👥" title="Users Tablosu" />
+          <MiniTable
+            columns={["id", "fullName/name", "age", "email"]}
+            rows={users}
+            emptyText="Henüz kullanıcı yok"
+            renderRow={(u) => (
+              <tr key={u.id} style={{ borderBottom: "1px solid rgba(255,255,255,0.035)" }}>
+                <td style={{ padding: "9px 12px", color: "#64748b" }}>{u.id}</td>
+                <td style={{ padding: "9px 12px", color: "#e2e8f0", fontWeight: 700 }}>{u.fullName ?? u.name}</td>
+                <td style={{ padding: "9px 12px", color: "#94a3b8" }}>{u.age}</td>
+                <td style={{ padding: "9px 12px", color: "#94a3b8" }}>{u.email}</td>
+              </tr>
             )}
-            {log.map((l, i) => (
-              <div
-                key={i}
-                style={{
-                  color: l.msg.includes("✅")
-                    ? S.green
-                    : l.msg.includes("❌")
-                      ? "#ef4444"
-                      : "#475569",
-                  display: "flex",
-                  gap: 8,
-                  animation: "fadeIn 0.25s ease",
-                }}
-              >
-                <span style={{ color: "#1e3a5f", flexShrink: 0 }}>
-                  {l.time}
-                </span>
-                <span>{l.msg}</span>
-              </div>
-            ))}
-          </div>
+          />
+        </div>
 
-          {isMapping && (
-            <div
-              style={{
-                display: "flex",
-                alignItems: "center",
-                gap: 10,
-                justifyContent: "center",
-              }}
-            >
-              <div
-                style={{
-                  width: 18,
-                  height: 18,
-                  borderRadius: "50%",
-                  border: "2px solid rgba(245,158,11,0.2)",
-                  borderTop: "2px solid #f59e0b",
-                  animation: "spin 0.7s linear infinite",
-                }}
-              />
-              <span style={{ color: "#f59e0b", fontSize: 12 }}>
-                {ph("extract")
-                  ? "Domain verisi hazırlanıyor..."
-                  : ph("transform")
-                    ? "Mapping yapılıyor..."
-                    : "Veritabanına yazılıyor..."}
-              </span>
-            </div>
+        <div style={box(S.green)}>
+          <SectionTitle color={S.green} icon="📦" title="Products Tablosu" />
+          <MiniTable
+            columns={["id", "productName/name", "category", "price", "stock"]}
+            rows={products}
+            emptyText="Henüz ürün yok"
+            renderRow={(p) => (
+              <tr key={p.id} style={{ borderBottom: "1px solid rgba(255,255,255,0.035)" }}>
+                <td style={{ padding: "9px 12px", color: "#64748b" }}>{p.id}</td>
+                <td style={{ padding: "9px 12px", color: "#e2e8f0", fontWeight: 700 }}>{p.productName ?? p.name}</td>
+                <td style={{ padding: "9px 12px", color: "#94a3b8" }}>{p.category}</td>
+                <td style={{ padding: "9px 12px", color: "#94a3b8" }}>{money(p.price)}</td>
+                <td style={{ padding: "9px 12px", color: Number(p.stock) <= 0 ? "#fca5a5" : "#86efac" }}>{p.stock}</td>
+              </tr>
+            )}
+          />
+        </div>
+      </div>
+
+      <div style={box(S.amber)}>
+        <SectionTitle color={S.amber} icon="🧾" title="Orders Tablosu ve İlişkili Listeleme" sub="Backend Include/Select ile UserName ve ProductName döndürürse burada ilişkili kayıt net görünür." />
+        <MiniTable
+          columns={["id", "userId", "userName", "productId", "productName", "quantity", "totalPrice", "date"]}
+          rows={orders}
+          emptyText="Henüz sipariş yok"
+          renderRow={(o, index) => (
+            <tr key={o.id ?? index} style={{ borderBottom: "1px solid rgba(255,255,255,0.035)" }}>
+              <td style={{ padding: "9px 12px", color: "#64748b" }}>{o.id ?? "-"}</td>
+              <td style={{ padding: "9px 12px", color: "#94a3b8" }}>{o.userId}</td>
+              <td style={{ padding: "9px 12px", color: "#e2e8f0", fontWeight: 700 }}>{o.userName ?? "backend'e eklenmeli"}</td>
+              <td style={{ padding: "9px 12px", color: "#94a3b8" }}>{o.productId}</td>
+              <td style={{ padding: "9px 12px", color: "#e2e8f0", fontWeight: 700 }}>{o.productName ?? "backend'e eklenmeli"}</td>
+              <td style={{ padding: "9px 12px", color: "#94a3b8" }}>{o.quantity}</td>
+              <td style={{ padding: "9px 12px", color: "#fbbf24" }}>{money(o.totalPrice)}</td>
+              <td style={{ padding: "9px 12px", color: "#94a3b8" }}>{o.orderDateFormatted ?? "-"}</td>
+            </tr>
           )}
-        </div>
-
-        {/* RIGHT: DB */}
-        <div style={panel(S.green, ph("save") || ph("done"))}>
-          <div
-            style={{
-              color: S.green,
-              fontSize: 11,
-              letterSpacing: 2,
-              fontWeight: 800,
-              textTransform: "uppercase",
-            }}
-          >
-            🗄️ UserEntity — Veritabanı
-          </div>
-
-          <div style={codeBox(false, S.green)}>
-            <div>
-              <span style={{ color: "#818cf8" }}>public class</span>{" "}
-              <span style={{ color: "#fbbf24" }}>UserEntity</span>
-            </div>
-            <div>{"{"}</div>
-            <div style={{ paddingLeft: 14, color: "#94a3b8" }}>
-              Id: <span style={{ color: "#6ee7b7" }}>int</span>
-            </div>
-            <div style={{ paddingLeft: 14 }}>
-              <span style={{ color: "#94a3b8" }}>Name: </span>
-              <span style={{ color: "#6ee7b7" }}>string</span>
-              <span style={{ color: S.amber, fontSize: 10, marginLeft: 8 }}>
-                ← FullName'den
-              </span>
-            </div>
-            <div style={{ paddingLeft: 14, color: "#94a3b8" }}>
-              Age: <span style={{ color: "#6ee7b7" }}>int</span>
-            </div>
-            <div>{"}"}</div>
-          </div>
-
-          <div
-            style={{
-              background: "#020d1a",
-              border: `1px solid ${ph("save") || ph("done") ? S.green + "44" : "rgba(255,255,255,0.05)"}`,
-              borderRadius: 10,
-              flex: 1,
-              overflow: "auto",
-              boxShadow: ph("done") ? `0 0 24px ${S.green}22` : "none",
-              transition: "all 0.5s",
-            }}
-          >
-            <table
-              style={{
-                width: "100%",
-                borderCollapse: "collapse",
-                fontFamily: S.mono,
-                fontSize: 12,
-              }}
-            >
-              <thead>
-                <tr
-                  style={{ borderBottom: "1px solid rgba(255,255,255,0.06)" }}
-                >
-                  {["id", "name", "age"].map((h) => (
-                    <th
-                      key={h}
-                      style={{
-                        padding: "10px 12px",
-                        textAlign: "left",
-                        color: S.green,
-                        fontWeight: 700,
-                        letterSpacing: 1,
-                      }}
-                    >
-                      {h}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {dbRows.length === 0 && (
-                  <tr>
-                    <td
-                      colSpan={3}
-                      style={{
-                        padding: "16px 12px",
-                        color: "#1e293b",
-                        fontSize: 12,
-                      }}
-                    >
-                      Henüz kayıt yok
-                    </td>
-                  </tr>
-                )}
-                {dbRows.map((row) => (
-                  <tr
-                    key={row.id}
-                    style={{
-                      borderBottom: "1px solid rgba(255,255,255,0.03)",
-                      background:
-                        row.id === newRowId
-                          ? "rgba(16,185,129,0.1)"
-                          : "transparent",
-                      transition: "background 1.2s",
-                    }}
-                  >
-                    <td style={{ padding: "8px 12px", color: "#334155" }}>
-                      {row.id}
-                    </td>
-                    <td
-                      style={{
-                        padding: "8px 12px",
-                        color: "#e2e8f0",
-                        fontWeight: 600,
-                      }}
-                    >
-                      {row.fullName || row.name}
-                    </td>
-                    <td style={{ padding: "8px 12px", color: "#64748b" }}>
-                      {row.age}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-
-          <button
-            onClick={fetchUsers}
-            style={{
-              padding: "8px",
-              background: "rgba(16,185,129,0.07)",
-              border: "1px solid rgba(16,185,129,0.2)",
-              borderRadius: 8,
-              color: S.green,
-              cursor: "pointer",
-              fontSize: 12,
-              fontWeight: 600,
-              transition: "background 0.2s",
-            }}
-            onMouseEnter={(e) =>
-              (e.currentTarget.style.background = "rgba(16,185,129,0.14)")
-            }
-            onMouseLeave={(e) =>
-              (e.currentTarget.style.background = "rgba(16,185,129,0.07)")
-            }
-          >
-            ↻ Tabloyu Yenile
-          </button>
-        </div>
+        />
       </div>
 
-      {/* legend */}
-      <div
-        style={{
-          background: "rgba(255,255,255,0.02)",
-          border: "1px solid rgba(255,255,255,0.05)",
-          borderRadius: 10,
-          padding: "12px 20px",
-          display: "flex",
-          gap: 32,
-          flexWrap: "wrap",
-          alignItems: "center",
-        }}
-      >
-        <span
-          style={{
-            color: "#1e293b",
-            fontSize: 11,
-            letterSpacing: 1,
-            textTransform: "uppercase",
-          }}
-        >
-          Kilit Nokta:
-        </span>
-        {[
-          {
-            c: S.blue,
-            t: "User.cs — FullName alanı var, DB'den tamamen habersiz",
-          },
-          {
-            c: S.amber,
-            t: "ForMember ile FullName → Name dönüşümü tanımlandı",
-          },
-          {
-            c: S.green,
-            t: "UserEntity.cs — Name alanı var, domain'den habersiz",
-          },
-        ].map((x, i) => (
-          <div
-            key={i}
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: 8,
-              color: "#475569",
-              fontSize: 12,
-            }}
-          >
-            <div
-              style={{
-                width: 7,
-                height: 7,
-                borderRadius: "50%",
-                background: x.c,
-              }}
-            />
-            {x.t}
-          </div>
-        ))}
+      <div style={{ marginTop: 18, ...box(S.purple) }}>
+        <SectionTitle color={S.purple} icon="🧭" title="Demo İşlem Akışı" />
+        <div style={{ color: "#94a3b8", lineHeight: 1.8, fontSize: 13 }}>
+          Kullanıcı ve ürün kayıtları oluşturulduktan sonra sipariş formu bu iki kaydı dropdown üzerinden seçer. Sipariş kaydı UserId ve ProductId alanlarını taşıdığı için Order tablosu hem Users hem de Products tablosuyla ilişkilendirilir. Backend tarafında ilişkili veri Include veya Select ile döndürülürse sipariş listesinde kullanıcı adı ve ürün adı da görüntülenir.
+        </div>
       </div>
-
-      <style>{`
-        @keyframes spin { to { transform: rotate(360deg); } }
-        @keyframes fadeIn { from { opacity:0; transform:translateX(-4px); } to { opacity:1; transform:none; } }
-      `}</style>
     </div>
   );
 };
 
 const DataMapperDemo = () => {
   const [screen, setScreen] = useState("intro");
-  return screen === "intro" ? (
-    <IntroScreen onStart={() => setScreen("demo")} />
-  ) : (
-    <DemoScreen onBack={() => setScreen("intro")} />
-  );
+  return screen === "intro" ? <IntroScreen onStart={() => setScreen("demo")} /> : <DemoScreen onBack={() => setScreen("intro")} />;
 };
 
 export default DataMapperDemo;

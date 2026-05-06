@@ -1,4 +1,5 @@
 ﻿using AutoMapper;
+using Microsoft.EntityFrameworkCore;
 using WebProgramlama.Entity;
 using WebProgramlama.Model;
 
@@ -17,23 +18,60 @@ namespace WebProgramlama.Services
 
         public void AddOrder(Order orderModel)
         {
-            // 1. Model'i Entity'ye çevir
-            var entity = _mapper.Map<OrderEntity>(orderModel);
+            var user = _context.Users.Find(orderModel.UserId);
+            if (user == null)
+            {
+                throw new Exception("Kullanıcı bulunamadı.");
+            }
 
-            // 2. Opsiyonel: İş mantığı (Örn: Tarihi tam şu an olarak set et)
-            entity.OrderDate = DateTime.Now;
+            var product = _context.Products.Find(orderModel.ProductId);
+            if (product == null)
+            {
+                throw new Exception("Ürün bulunamadı.");
+            }
 
-            // 3. Veri tabanına kaydet
+            if (orderModel.Quantity <= 0)
+            {
+                throw new Exception("Sipariş adedi 0'dan büyük olmalıdır.");
+            }
+
+            if (product.Stock < orderModel.Quantity)
+            {
+                throw new Exception("Yeterli stok yok.");
+            }
+
+            var entity = new OrderEntity
+            {
+                UserId = orderModel.UserId,
+                ProductId = orderModel.ProductId,
+                Quantity = orderModel.Quantity,
+                TotalPrice = product.Price * orderModel.Quantity,
+                OrderDate = DateTime.Now
+            };
+
+            product.Stock -= orderModel.Quantity;
+
             _context.Orders.Add(entity);
             _context.SaveChanges();
         }
 
         public List<Order> GetAllOrders()
         {
-            var orderEntities = _context.Orders.ToList();
-
-            // Entity listesini Model listesine çevirip döndür
-            return _mapper.Map<List<Order>>(orderEntities);
+            return _context.Orders
+                .Include(o => o.User)
+                .Include(o => o.Product)
+                .Select(o => new Order
+                {
+                    Id = o.Id,
+                    UserId = o.UserId,
+                    UserName = o.User.Name,
+                    ProductId = o.ProductId,
+                    ProductName = o.Product.Name,
+                    Quantity = o.Quantity,
+                    TotalPrice = o.TotalPrice,
+                    OrderDateFormatted = o.OrderDate.ToString("dd.MM.yyyy HH:mm")
+                })
+                .ToList();
         }
     }
 }

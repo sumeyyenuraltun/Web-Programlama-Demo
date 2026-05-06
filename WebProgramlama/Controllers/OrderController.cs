@@ -18,8 +18,15 @@ namespace WebProgramlama.Controllers
         [HttpPost]
         public IActionResult CreateOrder(Order order)
         {
-            _service.AddOrder(order);
-            return Ok("Sipariş başarıyla oluşturuldu.");
+            try
+            {
+                _service.AddOrder(order);
+                return Ok("Sipariş başarıyla oluşturuldu.");
+            }
+            catch (Exception ex)
+            {
+                return BadRequest(ex.Message);
+            }
         }
 
         [HttpGet]
