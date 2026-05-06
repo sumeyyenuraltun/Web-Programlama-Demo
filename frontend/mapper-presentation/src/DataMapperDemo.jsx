@@ -742,12 +742,187 @@ const RelationshipDiagram = () => (
   </div>
 );
 
+
+const JsonBlock = ({ title, data, color = S.blue }) => (
+  <div style={{ background: "#020d1a", border: `1px solid ${color}33`, borderRadius: 12, padding: 14, minHeight: 150 }}>
+    <div style={{ color, fontSize: 11, fontWeight: 900, letterSpacing: 1.4, textTransform: "uppercase", marginBottom: 10 }}>{title}</div>
+    <pre style={{ margin: 0, color: "#cbd5e1", fontFamily: S.mono, fontSize: 12, lineHeight: 1.7, whiteSpace: "pre-wrap" }}>
+      {JSON.stringify(data, null, 2)}
+    </pre>
+  </div>
+);
+
+const MappingRuleCard = ({ title, rules, color }) => (
+  <div style={{ background: "#020d1a", border: `1px solid ${color}33`, borderRadius: 12, padding: 14 }}>
+    <div style={{ color, fontSize: 11, fontWeight: 900, letterSpacing: 1.4, textTransform: "uppercase", marginBottom: 12 }}>{title}</div>
+    {rules.map((r, i) => (
+      <div key={i} style={{ display: "grid", gridTemplateColumns: "1fr 34px 1fr", alignItems: "center", gap: 8, marginBottom: 9, fontFamily: S.mono, fontSize: 12 }}>
+        <div style={{ color: "#93c5fd", background: "rgba(59,130,246,0.08)", borderRadius: 8, padding: "7px 9px" }}>{r.from}</div>
+        <div style={{ color: "#64748b", textAlign: "center" }}>→</div>
+        <div style={{ color: "#86efac", background: "rgba(16,185,129,0.08)", borderRadius: 8, padding: "7px 9px" }}>{r.to}</div>
+      </div>
+    ))}
+  </div>
+);
+
+const MapperInspector = ({ lastAction, users, products, orderForm, selectedProduct, estimatedTotal }) => {
+  const [tab, setTab] = useState("user");
+
+  const selectedUser = users.find((u) => String(u.id) === String(orderForm.userId));
+
+  const tabButton = (id, label, color) => (
+    <button
+      type="button"
+      onClick={() => setTab(id)}
+      style={{
+        border: `1px solid ${tab === id ? color + "77" : "rgba(255,255,255,0.08)"}`,
+        background: tab === id ? `${color}18` : "rgba(255,255,255,0.025)",
+        color: tab === id ? color : "#94a3b8",
+        borderRadius: 999,
+        padding: "9px 14px",
+        cursor: "pointer",
+        fontWeight: 800,
+        fontSize: 12,
+      }}
+    >
+      {label}
+    </button>
+  );
+
+  const userModel = lastAction?.type === "user"
+    ? lastAction.request
+    : { fullName: "Ali Yılmaz", age: 21, email: "ali@example.com" };
+
+  const userEntity = {
+    name: userModel.fullName,
+    age: Number(userModel.age),
+    email: userModel.email,
+  };
+
+  const productModel = lastAction?.type === "product"
+    ? lastAction.request
+    : { productName: "Laptop", category: "Elektronik", price: 30000, stock: 5 };
+
+  const productEntity = {
+    name: productModel.productName,
+    category: productModel.category,
+    price: Number(productModel.price),
+    stock: Number(productModel.stock),
+  };
+
+  const orderModel = lastAction?.type === "order"
+    ? lastAction.request
+    : {
+        userId: orderForm.userId || "seçilecek",
+        productId: orderForm.productId || "seçilecek",
+        quantity: Number(orderForm.quantity || 1),
+      };
+
+  const orderEntity = {
+    userId: orderModel.userId,
+    productId: orderModel.productId,
+    quantity: Number(orderModel.quantity),
+    totalPrice: selectedProduct ? Number(selectedProduct.price) * Number(orderModel.quantity || 0) : "backend hesaplar",
+    orderDate: "DateTime.Now",
+  };
+
+  return (
+    <div style={{ ...box(S.purple), marginBottom: 18 }}>
+      <SectionTitle
+        color={S.purple}
+        icon="🔍"
+        title="Data Mapper İnceleme Paneli"
+        sub="Bu bölüm, API'ye gelen model nesnesinin Entity modeline nasıl dönüştüğünü ve EF Core'un ilişkili kayıtları nasıl bağladığını gösterir."
+      />
+
+      <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginBottom: 16 }}>
+        {tabButton("user", "User Mapping", S.blue)}
+        {tabButton("product", "Product Mapping", S.green)}
+        {tabButton("order", "Order + Relation", S.amber)}
+        {tabButton("security", "EF Güvenlik", S.red)}
+      </div>
+
+      {tab === "user" && (
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 14 }}>
+          <JsonBlock title="API Model — User.cs" data={userModel} color={S.blue} />
+          <MappingRuleCard
+            title="UserProfile.cs"
+            color={S.amber}
+            rules={[
+              { from: "FullName", to: "Name" },
+              { from: "Age", to: "Age" },
+              { from: "Email", to: "Email" },
+            ]}
+          />
+          <JsonBlock title="Database Entity — UserEntity.cs" data={userEntity} color={S.green} />
+        </div>
+      )}
+
+      {tab === "product" && (
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 14 }}>
+          <JsonBlock title="API Model — Product.cs" data={productModel} color={S.blue} />
+          <MappingRuleCard
+            title="ProductProfile.cs"
+            color={S.amber}
+            rules={[
+              { from: "ProductName", to: "Name" },
+              { from: "Category", to: "Category" },
+              { from: "Price", to: "Price" },
+              { from: "Stock", to: "Stock" },
+            ]}
+          />
+          <JsonBlock title="Database Entity — ProductEntity.cs" data={productEntity} color={S.green} />
+        </div>
+      )}
+
+      {tab === "order" && (
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 14 }}>
+          <JsonBlock title="API Model — Order.cs" data={orderModel} color={S.blue} />
+          <div style={{ background: "#020d1a", border: `1px solid ${S.amber}33`, borderRadius: 12, padding: 14 }}>
+            <div style={{ color: S.amber, fontSize: 11, fontWeight: 900, letterSpacing: 1.4, textTransform: "uppercase", marginBottom: 12 }}>OrderService.cs</div>
+            <CodeLine color="#e2e8f0">1. UserId ile kullanıcı bulunur</CodeLine>
+            <CodeLine color="#e2e8f0">2. ProductId ile ürün bulunur</CodeLine>
+            <CodeLine color="#e2e8f0">3. Stok kontrolü yapılır</CodeLine>
+            <CodeLine color="#e2e8f0">4. TotalPrice backend'de hesaplanır</CodeLine>
+            <CodeLine color="#e2e8f0">5. OrderEntity kaydedilir</CodeLine>
+            <div style={{ marginTop: 12, padding: 10, borderRadius: 10, background: "rgba(245,158,11,0.08)", color: "#fbbf24", fontSize: 12, fontFamily: S.mono }}>
+              {selectedUser ? (selectedUser.fullName ?? selectedUser.name) : "User"} + {selectedProduct ? (selectedProduct.productName ?? selectedProduct.name) : "Product"} = ilişkili sipariş
+            </div>
+          </div>
+          <JsonBlock title="Database Entity — OrderEntity.cs" data={orderEntity} color={S.green} />
+        </div>
+      )}
+
+      {tab === "security" && (
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14 }}>
+          <div style={{ background: "#020d1a", border: `1px solid ${S.green}33`, borderRadius: 12, padding: 14 }}>
+            <div style={{ color: S.green, fontSize: 11, fontWeight: 900, letterSpacing: 1.4, textTransform: "uppercase", marginBottom: 12 }}>Güvenli LINQ Kullanımı</div>
+            <CodeLine color="#86efac">_context.Users</CodeLine>
+            <CodeLine color="#86efac">  .FirstOrDefault(u =&gt; u.Email == email);</CodeLine>
+            <div style={{ color: "#94a3b8", fontSize: 12, lineHeight: 1.8, marginTop: 12 }}>
+              LINQ sorgularında dışarıdan gelen değerler SQL komutuna string olarak yapıştırılmaz; parametre olarak gönderilir.
+            </div>
+          </div>
+          <div style={{ background: "#020d1a", border: `1px solid ${S.red}33`, borderRadius: 12, padding: 14 }}>
+            <div style={{ color: S.red, fontSize: 11, fontWeight: 900, letterSpacing: 1.4, textTransform: "uppercase", marginBottom: 12 }}>Riskli Raw SQL Kullanımı</div>
+            <CodeLine color="#fca5a5">FromSqlRaw(&quot;SELECT * FROM Users WHERE Email = '&quot; + email + &quot;'&quot;)</CodeLine>
+            <div style={{ color: "#94a3b8", fontSize: 12, lineHeight: 1.8, marginTop: 12 }}>
+              EF Core güvenli kullanım sağlar; ancak geliştirici SQL metnini elle birleştirirse injection riski tekrar doğabilir.
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
+
 const DemoScreen = ({ onBack }) => {
   const [users, setUsers] = useState([]);
   const [products, setProducts] = useState([]);
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState(null);
+  const [lastAction, setLastAction] = useState(null);
 
   const [userForm, setUserForm] = useState({ fullName: "Ali Yılmaz", age: 21, email: "ali@example.com" });
   const [productForm, setProductForm] = useState({ productName: "Laptop", category: "Elektronik", price: 30000, stock: 5 });
@@ -786,11 +961,13 @@ const DemoScreen = ({ onBack }) => {
   const addUser = async (e) => {
     e.preventDefault();
     try {
-      await api.post("/User", {
+      const request = {
         fullName: userForm.fullName,
         age: Number(userForm.age),
         email: userForm.email,
-      });
+      };
+      await api.post("/User", request);
+      setLastAction({ type: "user", request });
       showMessage("success", "Kullanıcı eklendi. User modeli UserEntity'ye map edildi.");
       setUserForm({ fullName: "", age: "", email: "" });
       await loadData();
@@ -802,12 +979,14 @@ const DemoScreen = ({ onBack }) => {
   const addProduct = async (e) => {
     e.preventDefault();
     try {
-      await api.post("/Product", {
+      const request = {
         productName: productForm.productName,
         category: productForm.category,
         price: Number(productForm.price),
         stock: Number(productForm.stock),
-      });
+      };
+      await api.post("/Product", request);
+      setLastAction({ type: "product", request });
       showMessage("success", "Ürün eklendi. ProductName alanı ProductEntity.Name alanına map edildi.");
       setProductForm({ productName: "", category: "", price: "", stock: "" });
       await loadData();
@@ -819,11 +998,13 @@ const DemoScreen = ({ onBack }) => {
   const addOrder = async (e) => {
     e.preventDefault();
     try {
-      await api.post("/Order", {
+      const request = {
         userId: Number(orderForm.userId),
         productId: Number(orderForm.productId),
         quantity: Number(orderForm.quantity),
-      });
+      };
+      await api.post("/Order", request);
+      setLastAction({ type: "order", request });
       showMessage("success", "Sipariş oluşturuldu. Order kaydı User ve Product tablolarına bağlandı; stok backend'de güncellendiyse ürün listesinde azalır.");
       setOrderForm({ userId: "", productId: "", quantity: 1 });
       await loadData();
@@ -851,6 +1032,7 @@ const DemoScreen = ({ onBack }) => {
 
       <MappingShowcase />
       <RelationshipDiagram />
+      <MapperInspector lastAction={lastAction} users={users} products={products} orderForm={orderForm} selectedProduct={selectedProduct} estimatedTotal={estimatedTotal} />
 
       <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 18, marginBottom: 18 }}>
         <form onSubmit={addUser} style={box(S.blue)}>
@@ -936,9 +1118,9 @@ const DemoScreen = ({ onBack }) => {
             <tr key={o.id ?? index} style={{ borderBottom: "1px solid rgba(255,255,255,0.035)" }}>
               <td style={{ padding: "9px 12px", color: "#64748b" }}>{o.id ?? "-"}</td>
               <td style={{ padding: "9px 12px", color: "#94a3b8" }}>{o.userId}</td>
-              <td style={{ padding: "9px 12px", color: "#e2e8f0", fontWeight: 700 }}>{o.userName ?? "backend'e eklenmeli"}</td>
+              <td style={{ padding: "9px 12px", color: "#e2e8f0", fontWeight: 700 }}>{o.userName ?? "İsim alanı yok"}</td>
               <td style={{ padding: "9px 12px", color: "#94a3b8" }}>{o.productId}</td>
-              <td style={{ padding: "9px 12px", color: "#e2e8f0", fontWeight: 700 }}>{o.productName ?? "backend'e eklenmeli"}</td>
+              <td style={{ padding: "9px 12px", color: "#e2e8f0", fontWeight: 700 }}>{o.productName ?? "İsim alanı yok"}</td>
               <td style={{ padding: "9px 12px", color: "#94a3b8" }}>{o.quantity}</td>
               <td style={{ padding: "9px 12px", color: "#fbbf24" }}>{money(o.totalPrice)}</td>
               <td style={{ padding: "9px 12px", color: "#94a3b8" }}>{o.orderDateFormatted ?? "-"}</td>
