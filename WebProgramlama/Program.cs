@@ -30,6 +30,8 @@ builder.Services.AddAutoMapper(typeof(Program));
 
 // Service
 builder.Services.AddScoped<UserService>();
+builder.Services.AddScoped<ProductService>();
+builder.Services.AddScoped<OrderService>();
 
 var app = builder.Build();
 app.UseCors("AllowReactApp");
