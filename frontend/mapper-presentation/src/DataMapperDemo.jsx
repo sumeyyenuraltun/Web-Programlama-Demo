@@ -765,10 +765,21 @@ const MappingRuleCard = ({ title, rules, color }) => (
   </div>
 );
 
-const MapperInspector = ({ lastAction, users, products, orderForm, selectedProduct, estimatedTotal }) => {
-  const [tab, setTab] = useState("user");
+const MapperInspector = ({ lastAction, users, products, orders, orderForm, selectedProduct, estimatedTotal }) => {
+  const [tab, setTab] = useState("order");
+  const [emailProbe, setEmailProbe] = useState("ali@example.com' OR '1'='1");
 
   const selectedUser = users.find((u) => String(u.id) === String(orderForm.userId));
+
+  const userNameOf = (id) => {
+    const user = users.find((u) => String(u.id) === String(id));
+    return user?.fullName ?? user?.name ?? `User #${id}`;
+  };
+
+  const productNameOf = (id) => {
+    const product = products.find((p) => String(p.id) === String(id));
+    return product?.productName ?? product?.name ?? `Product #${id}`;
+  };
 
   const tabButton = (id, label, color) => (
     <button
@@ -818,28 +829,55 @@ const MapperInspector = ({ lastAction, users, products, orderForm, selectedProdu
         quantity: Number(orderForm.quantity || 1),
       };
 
+  const orderProduct = products.find((p) => String(p.id) === String(orderModel.productId));
+  const orderUser = users.find((u) => String(u.id) === String(orderModel.userId));
+
   const orderEntity = {
     userId: orderModel.userId,
     productId: orderModel.productId,
     quantity: Number(orderModel.quantity),
-    totalPrice: selectedProduct ? Number(selectedProduct.price) * Number(orderModel.quantity || 0) : "backend hesaplar",
+    totalPrice: orderProduct ? Number(orderProduct.price) * Number(orderModel.quantity || 0) : "backend hesaplar",
     orderDate: "DateTime.Now",
   };
+
+  const exactEmailMatches = users.filter((u) => String(u.email ?? "").toLowerCase() === emailProbe.toLowerCase());
+  const normalizedProbe = String(emailProbe ?? "").toLowerCase().replace(/\s+/g, " ");
+  const looksLikeAlwaysTrueInjection =
+    normalizedProbe.includes("or '1'='1") ||
+    normalizedProbe.includes('or "1"="1') ||
+    normalizedProbe.includes("or 1=1") ||
+    normalizedProbe.includes("--");
+  const vulnerableMatches = looksLikeAlwaysTrueInjection ? users : exactEmailMatches;
+  const rawSqlText = `SELECT * FROM Users WHERE Email = '${emailProbe}'`;
+  const safeSqlText = "SELECT * FROM Users WHERE Email = @p0";
+
+  const nPlusOneQueryCount = 1 + (orders?.length ?? 0) * 2;
+  const includeQueryCount = 1;
+  const joinedOrders = (orders ?? []).map((o) => ({
+    id: o.id,
+    userId: o.userId,
+    userName: o.userName ?? userNameOf(o.userId),
+    productId: o.productId,
+    productName: o.productName ?? productNameOf(o.productId),
+    quantity: o.quantity,
+    totalPrice: o.totalPrice,
+  }));
 
   return (
     <div style={{ ...box(S.purple), marginBottom: 18 }}>
       <SectionTitle
         color={S.purple}
         icon="🔍"
-        title="Data Mapper İnceleme Paneli"
-        sub="Bu bölüm, API'ye gelen model nesnesinin Entity modeline nasıl dönüştüğünü ve EF Core'un ilişkili kayıtları nasıl bağladığını gösterir."
+        title="Data Mapper Çalışma Alanı"
+        sub="Bu alan teorik not değil; formdan girilen ve tablolardan gelen gerçek User, Product ve Order verisinin backend akışında nasıl kullanıldığını gösterir."
       />
 
       <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginBottom: 16 }}>
         {tabButton("user", "User Mapping", S.blue)}
         {tabButton("product", "Product Mapping", S.green)}
-        {tabButton("order", "Order + Relation", S.amber)}
-        {tabButton("security", "EF Güvenlik", S.red)}
+        {tabButton("order", "Order İşleyişi", S.amber)}
+        {tabButton("nplus", "N+1 / Include", S.cyan)}
+        {tabButton("injection", "SQL Injection Denemesi", S.red)}
       </div>
 
       {tab === "user" && (
@@ -877,37 +915,112 @@ const MapperInspector = ({ lastAction, users, products, orderForm, selectedProdu
 
       {tab === "order" && (
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 14 }}>
-          <JsonBlock title="API Model — Order.cs" data={orderModel} color={S.blue} />
+          <JsonBlock title="Formdan Gelen Order Model" data={orderModel} color={S.blue} />
           <div style={{ background: "#020d1a", border: `1px solid ${S.amber}33`, borderRadius: 12, padding: 14 }}>
-            <div style={{ color: S.amber, fontSize: 11, fontWeight: 900, letterSpacing: 1.4, textTransform: "uppercase", marginBottom: 12 }}>OrderService.cs</div>
-            <CodeLine color="#e2e8f0">1. UserId ile kullanıcı bulunur</CodeLine>
-            <CodeLine color="#e2e8f0">2. ProductId ile ürün bulunur</CodeLine>
-            <CodeLine color="#e2e8f0">3. Stok kontrolü yapılır</CodeLine>
-            <CodeLine color="#e2e8f0">4. TotalPrice backend'de hesaplanır</CodeLine>
-            <CodeLine color="#e2e8f0">5. OrderEntity kaydedilir</CodeLine>
-            <div style={{ marginTop: 12, padding: 10, borderRadius: 10, background: "rgba(245,158,11,0.08)", color: "#fbbf24", fontSize: 12, fontFamily: S.mono }}>
-              {selectedUser ? (selectedUser.fullName ?? selectedUser.name) : "User"} + {selectedProduct ? (selectedProduct.productName ?? selectedProduct.name) : "Product"} = ilişkili sipariş
+            <div style={{ color: S.amber, fontSize: 11, fontWeight: 900, letterSpacing: 1.4, textTransform: "uppercase", marginBottom: 12 }}>OrderService.cs içinde gerçekleşen akış</div>
+            <CodeLine color="#e2e8f0">_context.Users.Find({orderModel.userId})</CodeLine>
+            <div style={{ color: orderUser ? "#86efac" : "#fca5a5", fontSize: 12, fontFamily: S.mono, marginBottom: 8 }}>
+              → {orderUser ? `${orderUser.fullName ?? orderUser.name} bulundu` : "seçili/geçerli kullanıcı yok"}
             </div>
+            <CodeLine color="#e2e8f0">_context.Products.Find({orderModel.productId})</CodeLine>
+            <div style={{ color: orderProduct ? "#86efac" : "#fca5a5", fontSize: 12, fontFamily: S.mono, marginBottom: 8 }}>
+              → {orderProduct ? `${orderProduct.productName ?? orderProduct.name} bulundu, fiyat: ${money(orderProduct.price)}, stok: ${orderProduct.stock}` : "seçili/geçerli ürün yok"}
+            </div>
+            <CodeLine color="#e2e8f0">TotalPrice = Product.Price × Quantity</CodeLine>
+            <CodeLine color="#e2e8f0">OrderEntity.UserId → Users.Id</CodeLine>
+            <CodeLine color="#e2e8f0">OrderEntity.ProductId → Products.Id</CodeLine>
           </div>
-          <JsonBlock title="Database Entity — OrderEntity.cs" data={orderEntity} color={S.green} />
+          <JsonBlock title="Kaydedilecek OrderEntity" data={orderEntity} color={S.green} />
         </div>
       )}
 
-      {tab === "security" && (
+      {tab === "nplus" && (
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14 }}>
-          <div style={{ background: "#020d1a", border: `1px solid ${S.green}33`, borderRadius: 12, padding: 14 }}>
-            <div style={{ color: S.green, fontSize: 11, fontWeight: 900, letterSpacing: 1.4, textTransform: "uppercase", marginBottom: 12 }}>Güvenli LINQ Kullanımı</div>
-            <CodeLine color="#86efac">_context.Users</CodeLine>
-            <CodeLine color="#86efac">  .FirstOrDefault(u =&gt; u.Email == email);</CodeLine>
-            <div style={{ color: "#94a3b8", fontSize: 12, lineHeight: 1.8, marginTop: 12 }}>
-              LINQ sorgularında dışarıdan gelen değerler SQL komutuna string olarak yapıştırılmaz; parametre olarak gönderilir.
+          <div style={{ background: "#020d1a", border: `1px solid ${S.red}33`, borderRadius: 12, padding: 14 }}>
+            <div style={{ color: S.red, fontSize: 11, fontWeight: 900, letterSpacing: 1.4, textTransform: "uppercase", marginBottom: 12 }}>N+1'e yol açabilecek okuma</div>
+            <CodeLine color="#fca5a5">var orders = _context.Orders.ToList();</CodeLine>
+            <CodeLine color="#fca5a5">foreach (var order in orders)</CodeLine>
+            <CodeLine color="#fca5a5">  order.User.Name + order.Product.Name</CodeLine>
+            <div style={{ marginTop: 12, color: "#fca5a5", fontFamily: S.mono, fontSize: 12 }}>
+              Bu ekrandaki {orders.length} sipariş için yaklaşık sorgu sayısı: {nPlusOneQueryCount}
+            </div>
+            <div style={{ marginTop: 10, maxHeight: 150, overflow: "auto", borderTop: "1px solid rgba(255,255,255,0.06)", paddingTop: 10 }}>
+              {(orders ?? []).slice(0, 5).map((o) => (
+                <div key={o.id} style={{ color: "#94a3b8", fontFamily: S.mono, fontSize: 12, marginBottom: 5 }}>
+                  Order #{o.id}: önce Orders, sonra Users({o.userId}), sonra Products({o.productId}) okunur
+                </div>
+              ))}
+              {orders.length === 0 && <div style={{ color: "#64748b", fontSize: 12 }}>Sipariş yoksa N+1 etkisi oluşmaz; önce Order oluştur.</div>}
             </div>
           </div>
+
+          <div style={{ background: "#020d1a", border: `1px solid ${S.green}33`, borderRadius: 12, padding: 14 }}>
+            <div style={{ color: S.green, fontSize: 11, fontWeight: 900, letterSpacing: 1.4, textTransform: "uppercase", marginBottom: 12 }}>Include ile ilişkili okuma</div>
+            <CodeLine color="#86efac">_context.Orders</CodeLine>
+            <CodeLine color="#86efac">  .Include(o =&gt; o.User)</CodeLine>
+            <CodeLine color="#86efac">  .Include(o =&gt; o.Product)</CodeLine>
+            <CodeLine color="#86efac">  .Select(... UserName, ProductName ...)</CodeLine>
+            <div style={{ marginTop: 12, color: "#86efac", fontFamily: S.mono, fontSize: 12 }}>
+              Aynı liste için sorgu sayısı: {includeQueryCount}
+            </div>
+            <div style={{ marginTop: 10, maxHeight: 150, overflow: "auto", borderTop: "1px solid rgba(255,255,255,0.06)", paddingTop: 10 }}>
+              {joinedOrders.slice(0, 5).map((o) => (
+                <div key={o.id} style={{ color: "#cbd5e1", fontFamily: S.mono, fontSize: 12, marginBottom: 5 }}>
+                  #{o.id}: {o.userName} → {o.productName} / {o.quantity} adet / {money(o.totalPrice)}
+                </div>
+              ))}
+              {joinedOrders.length === 0 && <div style={{ color: "#64748b", fontSize: 12 }}>Sipariş oluşturunca joined sonuç burada görünür.</div>}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {tab === "injection" && (
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14 }}>
+          <div style={{ background: "#020d1a", border: `1px solid ${S.blue}33`, borderRadius: 12, padding: 14 }}>
+            <div style={{ color: S.blue, fontSize: 11, fontWeight: 900, letterSpacing: 1.4, textTransform: "uppercase", marginBottom: 12 }}>EF Core / LINQ ile Users.Email araması</div>
+            <input
+              value={emailProbe}
+              onChange={(e) => setEmailProbe(e.target.value)}
+              style={inputStyle}
+              placeholder="Email veya injection denemesi gir"
+            />
+            <div style={{ marginTop: 12 }}>
+              <CodeLine color="#86efac">LINQ: Users.FirstOrDefault(u =&gt; u.Email == email)</CodeLine>
+              <CodeLine color="#86efac">SQL: {safeSqlText}</CodeLine>
+              <CodeLine color="#86efac">@p0 = "{emailProbe}"</CodeLine>
+            </div>
+            <div style={{ marginTop: 12, padding: 12, borderRadius: 10, background: exactEmailMatches.length ? "rgba(16,185,129,0.08)" : "rgba(255,255,255,0.035)", border: exactEmailMatches.length ? "1px solid rgba(16,185,129,0.22)" : "1px solid rgba(255,255,255,0.08)", color: exactEmailMatches.length ? "#86efac" : "#94a3b8", fontFamily: S.mono, fontSize: 12, lineHeight: 1.8 }}>
+              <div>EF sonucu: {exactEmailMatches.length} kullanıcı</div>
+              <div>{exactEmailMatches.length ? exactEmailMatches.map((u) => `${u.fullName ?? u.name} (${u.email})`).join(", ") : "Eşleşen email bulunamadı."}</div>
+              <div style={{ marginTop: 8, color: "#93c5fd" }}>
+                Input SQL komutu olarak değil, Users.Email ile karşılaştırılan tek bir parametre değeri olarak kullanıldı.
+              </div>
+            </div>
+          </div>
+
           <div style={{ background: "#020d1a", border: `1px solid ${S.red}33`, borderRadius: 12, padding: 14 }}>
-            <div style={{ color: S.red, fontSize: 11, fontWeight: 900, letterSpacing: 1.4, textTransform: "uppercase", marginBottom: 12 }}>Riskli Raw SQL Kullanımı</div>
-            <CodeLine color="#fca5a5">FromSqlRaw(&quot;SELECT * FROM Users WHERE Email = '&quot; + email + &quot;'&quot;)</CodeLine>
-            <div style={{ color: "#94a3b8", fontSize: 12, lineHeight: 1.8, marginTop: 12 }}>
-              EF Core güvenli kullanım sağlar; ancak geliştirici SQL metnini elle birleştirirse injection riski tekrar doğabilir.
+            <div style={{ color: S.red, fontSize: 11, fontWeight: 900, letterSpacing: 1.4, textTransform: "uppercase", marginBottom: 12 }}>Aynı girdi riskli string SQL'e eklenseydi</div>
+            <pre style={{ margin: 0, whiteSpace: "pre-wrap", color: "#fca5a5", fontFamily: S.mono, fontSize: 12, lineHeight: 1.7 }}>
+              {rawSqlText}
+            </pre>
+            <div style={{ marginTop: 12, padding: 12, borderRadius: 10, background: vulnerableMatches.length ? "rgba(239,68,68,0.08)" : "rgba(255,255,255,0.035)", border: vulnerableMatches.length ? "1px solid rgba(239,68,68,0.22)" : "1px solid rgba(255,255,255,0.08)", color: vulnerableMatches.length ? "#fca5a5" : "#94a3b8", fontFamily: S.mono, fontSize: 12, lineHeight: 1.8 }}>
+              <div>Riskli SQL simülasyonu sonucu: {vulnerableMatches.length} kullanıcı</div>
+              {looksLikeAlwaysTrueInjection && (
+                <div style={{ color: "#fca5a5", marginTop: 6 }}>
+                  OR '1'='1' koşulu algılandı: kötü yazılmış string SQL'de WHERE koşulu her satır için true gibi davranabilir.
+                </div>
+              )}
+              <div style={{ marginTop: 8, maxHeight: 110, overflow: "auto" }}>
+                {vulnerableMatches.length
+                  ? vulnerableMatches.map((u) => (
+                      <div key={u.id}>#{u.id} — {u.fullName ?? u.name} / {u.email}</div>
+                    ))
+                  : "Bu input normal email gibi davranırsa eşleşme yok."}
+              </div>
+            </div>
+            <div style={{ marginTop: 12, color: "#94a3b8", fontSize: 12, lineHeight: 1.8 }}>
+              Sol taraf projede kullanılan güvenli EF/LINQ akışını, sağ taraf ise aynı girdinin elle SQL string'ine yapıştırılması hâlinde oluşabilecek sonucu simüle eder.
             </div>
           </div>
         </div>
@@ -1032,7 +1145,7 @@ const DemoScreen = ({ onBack }) => {
 
       <MappingShowcase />
       <RelationshipDiagram />
-      <MapperInspector lastAction={lastAction} users={users} products={products} orderForm={orderForm} selectedProduct={selectedProduct} estimatedTotal={estimatedTotal} />
+      <MapperInspector lastAction={lastAction} users={users} products={products} orders={orders} orderForm={orderForm} selectedProduct={selectedProduct} estimatedTotal={estimatedTotal} />
 
       <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 18, marginBottom: 18 }}>
         <form onSubmit={addUser} style={box(S.blue)}>
