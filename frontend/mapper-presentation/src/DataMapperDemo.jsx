@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import axios from "axios";
+import AdvancedDemoPanels from "./components/AdvancedDemoPanels";
 
 const API_BASE = "https://localhost:7132/api";
 
@@ -1241,6 +1242,8 @@ const DemoScreen = ({ onBack }) => {
           )}
         />
       </div>
+
+      <AdvancedDemoPanels apiBase={API_BASE} />
 
       <div style={{ marginTop: 18, ...box(S.purple) }}>
         <SectionTitle color={S.purple} icon="🧭" title="Demo İşlem Akışı" />

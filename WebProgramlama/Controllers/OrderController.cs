@@ -35,5 +35,19 @@ namespace WebProgramlama.Controllers
             var orders = _service.GetAllOrders();
             return Ok(orders);
         }
+
+        [HttpGet("n-plus-one-demo")]
+        public IActionResult GetNPlusOneDemo()
+        {
+            var result = _service.GetOrdersWithNPlusOneDemo();
+            return Ok(result);
+        }
+
+        [HttpGet("optimized-demo")]
+        public IActionResult GetOptimizedDemo()
+        {
+            var result = _service.GetOrdersOptimizedDemo();
+            return Ok(result);
+        }
     }
 }

@@ -29,5 +29,12 @@ namespace WebProgramlama.Controllers
             var users = _service.GetAll();
             return Ok(users);
         }
+
+        [HttpGet("sql-injection-demo")]
+        public IActionResult SqlInjectionDemo([FromQuery] string email)
+        {
+            var result = _service.SqlInjectionDemo(email);
+            return Ok(result);
+        }
     }
 }

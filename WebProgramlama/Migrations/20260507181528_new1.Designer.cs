@@ -11,8 +11,8 @@ using WebProgramlama;
 namespace WebProgramlama.Migrations
 {
     [DbContext(typeof(DemoDbContext))]
-    [Migration("20260506123416_new")]
-    partial class @new
+    [Migration("20260507181528_new1")]
+    partial class new1
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
