@@ -157,6 +157,57 @@ namespace WebProgramlama.Services
                 Data = orders
             };
         }
+
+        // ==========================================
+        // SQL INJECTION DEMO
+        // ==========================================
+
+        // ❌ TEHLİKELİ — String birleştirme ile raw SQL
+        public object GetOrdersUnsafe(string productName)
+        {
+            var rawQuery = $"SELECT * FROM Orders WHERE ProductId IN " +
+                           $"(SELECT Id FROM Products WHERE Name = '{productName}')";
+
+            var orders = _context.Orders
+                .FromSqlRaw(rawQuery)
+                .ToList();
+
+            return new
+            {
+                Explanation = "TEHLİKELİ: Kullanıcı girdisi doğrudan SQL sorgusuna ekleniyor.",
+                UsedQuery = rawQuery,
+                Risk = "Saldırgan productName yerine ' OR 1=1 -- girerse TÜM siparişleri çeker.",
+                Data = orders
+            };
+        }
+
+        // ✅ GÜVENLİ — LINQ ile parametrized query
+        public object GetOrdersSafe(string productName)
+        {
+            var orders = _context.Orders
+                .AsNoTracking()
+                .Include(o => o.Product)
+                .Where(o => o.Product.Name == productName)
+                .Select(o => new
+                {
+                    o.Id,
+                    o.UserId,
+                    o.ProductId,
+                    ProductName = o.Product.Name,
+                    o.Quantity,
+                    o.TotalPrice,
+                    OrderDate = o.OrderDate.ToString("dd.MM.yyyy HH:mm")
+                })
+                .ToList();
+
+            return new
+            {
+                Explanation = "GÜVENLİ: LINQ kullanıldığı için EF Core otomatik parametrize eder.",
+                GeneratedQuery = "SELECT ... FROM Orders WHERE Products.Name = @p0",
+                Risk = "Yok. Saldırgan ne girerse girsin sorgu yapısı değişmez.",
+                Data = orders
+            };
+        }
     }
 
 

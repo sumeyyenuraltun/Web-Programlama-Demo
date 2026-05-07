@@ -49,5 +49,16 @@ namespace WebProgramlama.Controllers
             var result = _service.GetOrdersOptimizedDemo();
             return Ok(result);
         }
+        [HttpGet("unsafe")]
+        public IActionResult GetUnsafe([FromQuery] string productName)
+        {
+            return Ok(_service.GetOrdersUnsafe(productName));
+        }
+
+        [HttpGet("safe")]
+        public IActionResult GetSafe([FromQuery] string productName)
+        {
+            return Ok(_service.GetOrdersSafe(productName));
+        }
     }
 }
